@@ -1,0 +1,104 @@
+{
+  "name": "PI-Challenge-ETL-Unificado",
+  "description": "ETL semanal: descarga CSV desde Azure Blob → Delta Lake → SQL Server",
+  "timeout_seconds": 3600,
+  "max_concurrent_runs": 1,
+  "tasks": [
+    {
+      "task_key": "download_stage",
+      "description": "Descargar CSV desde Azure Blob y subir a GCS",
+      "python_wheel_task": {
+        "package_name": "pi_challenge_etl",
+        "entry_point": "download_stage"
+      },
+      "job_cluster_key": "etl_cluster",
+      "libraries": [
+        {"pypi": {"package": "requests>=2.31.0"}},
+        {"pypi": {"package": "google-cloud-storage>=2.14.0"}}
+      ],
+      "timeout_seconds": 600,
+      "retry_on_timeout": true,
+      "max_retries": 2,
+      "min_retry_interval_millis": 60000
+    },
+    {
+      "task_key": "transform_load",
+      "description": "PySpark ETL: dedup, FECHA_COPIA, Delta Lake, SQL Server MERGE",
+      "depends_on": [{"task_key": "download_stage"}],
+      "notebook_task": {
+        "notebook_path": "/Shared/PI_Challenge/etl_notebook",
+        "source": "WORKSPACE",
+        "base_parameters": {
+          "gcs_input_uri":    "{{tasks.download_stage.values.gcs_uri}}",
+          "run_timestamp":    "{{job.start_time.iso_date}}",
+          "jdbc_url":         "{{secrets/pi-challenge/jdbc_url}}",
+          "db_user":          "{{secrets/pi-challenge/db_user}}",
+          "db_password":      "{{secrets/pi-challenge/db_password}}",
+          "delta_table_path": "dbfs:/delta/unificado",
+          "log_table_path":   "dbfs:/delta/etl_logs"
+        }
+      },
+      "job_cluster_key": "etl_cluster",
+      "libraries": [
+        {"maven": {"coordinates": "com.microsoft.sqlserver:mssql-jdbc:12.6.1.jre11"}},
+        {"pypi":  {"package": "jaydebeapi>=1.2.3"}}
+      ],
+      "timeout_seconds": 2400,
+      "retry_on_timeout": false,
+      "max_retries": 1
+    }
+  ],
+  "job_clusters": [
+    {
+      "job_cluster_key": "etl_cluster",
+      "new_cluster": {
+        "spark_version": "14.3.x-scala2.12",
+        "node_type_id": "n2-standard-4",
+        "num_workers": 2,
+        "autoscale": {
+          "min_workers": 1,
+          "max_workers": 4
+        },
+        "gcp_attributes": {
+          "use_preemptible_executors": true,
+          "availability": "PREEMPTIBLE_WITH_FALLBACK_GCP"
+        },
+        "spark_conf": {
+          "spark.databricks.delta.retentionDurationCheck.enabled": "false",
+          "spark.sql.adaptive.enabled": "true",
+          "spark.sql.shuffle.partitions": "auto"
+        },
+        "spark_env_vars": {
+          "GCS_BUCKET_NAME": "pi-challenge-etl-data"
+        },
+        "init_scripts": [
+          {
+            "workspace": {
+              "destination": "/Shared/PI_Challenge/init_mssql_driver.sh"
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "email_notifications": {
+    "on_failure": ["data-engineering@piconsulting.com.ar"],
+    "on_success": [],
+    "no_alert_for_skipped_runs": true
+  },
+  "webhook_notifications": {},
+  "health": {
+    "rules": [
+      {
+        "metric": "RUN_DURATION_SECONDS",
+        "op": "GREATER_THAN",
+        "value": 3000
+      }
+    ]
+  },
+  "tags": {
+    "proyecto": "pi-challenge-2026",
+    "owner": "data-engineering",
+    "env": "production"
+  }
+}

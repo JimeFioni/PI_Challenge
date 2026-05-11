@@ -1,0 +1,13 @@
+requests>=2.31.0
+pymssql>=2.2.0
+pandas>=2.0.0
+google-cloud-storage>=2.14.0
+google-cloud-bigquery>=3.17.0
+python-dotenv>=1.0.0
+pyspark>=4.1.1
+delta-spark>=4.2.0
+
+# AI Agent
+langchain>=0.3.0
+langchain-ollama>=0.2.0
+langchain-core>=0.3.0

@@ -1,0 +1,26 @@
+.env
+secrets/
+docker/secrets/
+*.bak
+*.bacpac
+logs/
+docker/logs/
+__pycache__/
+*.pyc
+.venv/
+# Spark / Delta
+spark-warehouse/
+derby.log
+metastore_db/
+.terraform/
+terraform.tfstate*
+*.tfvars
+nuevas_filas*.csv
+/tmp/
+.DS_Store
+.vscode/
+
+# Terraform secrets
+gcp/terraform/terraform.tfvars
+gcp/terraform/.terraform/
+gcp/terraform/*.tfstate*
